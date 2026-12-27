@@ -3,7 +3,6 @@ import Link from "next/link";
 import { AlbumCard } from "@/components/public/AlbumCard";
 import { ArtisanHero } from "@/components/public/ArtisanHero";
 import { CategoryRingRow } from "@/components/public/CategoryRingRow";
-import { CinematicIntro } from "@/components/public/CinematicIntro";
 import { DesignCard } from "@/components/public/DesignCard";
 import { OrnamentalDivider } from "@/components/public/OrnamentalDivider";
 import { loadHomePageData } from "@/lib/db/catalogue.service";
@@ -50,10 +49,7 @@ export default async function HomePage() {
 
   return (
     <div className="bg-[#FAF4EB]">
-      {/* 0. One-time per-session ~2.35s cinematic jewellery opening experience */}
-      <CinematicIntro />
-
-      {/* 1. Minimal Ivory Hero with Floating Rotating Gold & Silver Ornaments */}
+      {/* 1. 65% / 35% Hero with Full-Area Rotating Gold & Silver BG + Craftsman Photo */}
       <ArtisanHero config={homepage.heroCraft ?? DEFAULT_HOMEPAGE_CONFIG.heroCraft!} />
 
       {/* 2. Circular Category Showcase Row */}
