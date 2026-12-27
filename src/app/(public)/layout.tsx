@@ -14,17 +14,17 @@ export default async function PublicLayout({
 
   return (
     <>
-      {/* Pre-paint guard: prevents splash flash for returning visitors in the same browser session */}
+      {/* Pre-paint guard: hides homepage before first paint on fresh session visits and skips splash for returning/reduced-motion visitors */}
       <script
         dangerouslySetInnerHTML={{
-          __html: `try{if(sessionStorage.getItem("gvr_intro_splash_v1")==="1"||window.matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("gvr-skip-intro")}}catch(e){}`,
+          __html: `try{if(sessionStorage.getItem("gvr_intro_splash_v1")==="1"||window.matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("gvr-skip-intro")}else{document.documentElement.classList.add("gvr-intro-active")}}catch(e){}`,
         }}
       />
 
-      {/* Global Full-Screen Opening Splash (overlays header, hero, and footer) */}
+      {/* Global Full-Screen Opening Loader (overlays header, hero, and footer) */}
       <IntroSplash />
 
-      <div className="flex min-h-screen flex-col bg-[#FAF4EB]">
+      <div id="gvr-app-shell" className="flex min-h-screen flex-col bg-[#FAF4EB]">
         <SiteHeader settings={settings} />
         <main className="flex-1">{children}</main>
         <SiteFooter settings={settings} />

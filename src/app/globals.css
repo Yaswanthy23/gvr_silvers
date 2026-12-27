@@ -152,6 +152,47 @@ html.gvr-skip-intro #gvr-intro-splash {
   display: none !important;
 }
 
+html.gvr-intro-active,
+html.gvr-intro-active body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+html.gvr-intro-active #gvr-app-shell {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+@keyframes gvrScrollCueBounce {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(7px);
+    opacity: 1;
+  }
+}
+
+.animate-gvr-scroll-cue {
+  animation: gvrScrollCueBounce 1.9s ease-in-out infinite;
+}
+
+@keyframes gvrFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-gvr-fade-in-up {
+  animation: gvrFadeInUp 700ms ease-out forwards;
+}
+
 /* Feathers square/vertical showcase video edges subtly into the full-screen burgundy showroom bleed without dimming outer ornaments */
 .intro-video-feather {
   -webkit-mask-image: linear-gradient(

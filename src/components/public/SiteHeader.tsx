@@ -66,15 +66,13 @@ export function SiteHeader({
           </nav>
 
           <div className="flex items-center gap-3">
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-2 border border-[#C89D58]/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#DFC084] hover:bg-[#C89D58] hover:text-[#2E1A18] transition"
+            <Link
+              href="/admin/login"
+              className="hidden sm:inline-flex items-center gap-2 whitespace-nowrap border border-[#C89D58]/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#DFC084] hover:bg-[#C89D58] hover:text-[#2E1A18] transition"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>Enquire</span>
-            </a>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Admin Login</span>
+            </Link>
 
             <button
               type="button"
@@ -121,12 +119,12 @@ export function SiteHeader({
               WhatsApp Enquiry
             </a>
             <Link
-              href="/admin"
+              href="/admin/login"
               onClick={() => setMobileOpen(false)}
               className="mt-2 px-3 py-2 text-[11px] uppercase tracking-[0.16em] text-[#DFC084]/80 flex items-center gap-1.5"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              Admin Portal
+              Admin Login
             </Link>
           </nav>
         </div>
