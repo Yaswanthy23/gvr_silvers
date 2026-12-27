@@ -1,0 +1,39 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DynamoDBGvrCatalogueAccess",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:BatchGetItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:TransactWriteItems"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/gvr-catalogue",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/gvr-catalogue/index/GSI1",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/gvr-catalogue/index/GSI2"
+      ]
+    },
+    {
+      "Sid": "S3GvrJewelleryImagesAccess",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:HeadObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::<BUCKET_NAME>/catalogue/*",
+        "arn:aws:s3:::<BUCKET_NAME>/site/*"
+      ]
+    }
+  ]
+}
+

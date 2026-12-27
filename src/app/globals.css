@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* GVR Gold & Silver — Template Color System */
+  --color-maroon-950: #360c11;
+  --color-maroon-900: #4a1219;
+  --color-maroon-800: #5f1a22;
+  --color-maroon-700: #78252e;
+
+  --color-ivory-50: #faf4eb;
+  --color-ivory-100: #f4eadc;
+  --color-sand-200: #ebdcc6;
+  --color-sand-300: #dec9a7;
+
+  --color-gold-300: #dfc084;
+  --color-gold-400: #c89d58;
+  --color-gold-500: #b2843e;
+  --color-gold-600: #95692b;
+  --color-gold-700: #7a5326;
+
+  --color-ink-900: #2e1a18;
+  --color-ink-700: #4e3632;
+  --color-ink-600: #6e5a52;
+  --color-ink-400: #9a857b;
+
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-ivory-50);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+/* Ornamental gold heritage arch motif used on the Hero panel (inspired by attached template) */
+.hero-arch-frame {
+  border-radius: 0 180px 0 0;
+}
+
+@media (max-width: 1024px) {
+  .hero-arch-frame {
+    border-radius: 0;
+  }
+}
+
+.luxury-shadow {
+  box-shadow: 0 14px 40px -18px rgba(54, 12, 17, 0.28);
+}
+
+.gold-ring {
+  box-shadow: 0 0 0 2px #c89d58, 0 0 0 5px #faf4eb, 0 10px 24px -10px rgba(74, 18, 25, 0.25);
+}
+
+.pattern-maroon-subtle {
+  background-color: #4a1219;
+  background-image: radial-gradient(rgba(200, 157, 88, 0.14) 1px, transparent 1px),
+    radial-gradient(rgba(200, 157, 88, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@keyframes gvrFloatPrimary {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes gvrFloatSecondary {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(3deg);
+  }
+  50% {
+    transform: translate3d(0, 11px, 0) rotate(-2deg);
+  }
+}
+
+@keyframes gvrSlideLeftToRight {
+  0% {
+    transform: translate3d(-38%, -50%, 0) scale(0.92) rotate(-3deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate3d(6%, -50%, 0) scale(1) rotate(0deg);
+    opacity: 0.36;
+  }
+  82% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate3d(52%, -50%, 0) scale(0.95) rotate(2.5deg);
+    opacity: 0;
+  }
+}
+
+.animate-gvr-float-primary {
+  animation: gvrFloatPrimary 9s ease-in-out infinite;
+}
+
+.animate-gvr-float-secondary {
+  animation: gvrFloatSecondary 11.5s ease-in-out infinite;
+}
+
+.animate-gvr-slide-ltr {
+  animation: gvrSlideLeftToRight 4.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gvr-float-primary,
+  .animate-gvr-float-secondary,
+  .animate-gvr-slide-ltr {
+    animation: none;
+    transform: translate3d(0, -50%, 0);
+    opacity: 0.24;
+  }
+}
+
+.ornament-blend {
+  mix-blend-mode: multiply;
+  filter: brightness(1.02) contrast(1.12) saturate(1.12) drop-shadow(0 8px 18px rgba(74, 18, 25, 0.14));
+  -webkit-mask-image: radial-gradient(ellipse 76% 76% at 50% 50%, #000 66%, transparent 100%);
+  mask-image: radial-gradient(ellipse 76% 76% at 50% 50%, #000 66%, transparent 100%);
+}
+
+.intro-gold-blend {
+  mix-blend-mode: multiply;
+  filter: brightness(1.03) contrast(1.08) saturate(1.08);
+  -webkit-mask-image: radial-gradient(ellipse 78% 78% at 50% 50%, #000 68%, transparent 100%);
+  mask-image: radial-gradient(ellipse 78% 78% at 50% 50%, #000 68%, transparent 100%);
+}
+
