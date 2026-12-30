@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { isDynamoRuntimeConfigured } from "../env";
 import type {
   AlbumRecord,
   CategoryRecord,
@@ -45,11 +47,60 @@ export interface HomePageData {
 }
 
 /**
+ * In-memory circuit breaker: if DynamoDB fails (unreachable endpoint, missing creds,
+ * network hiccup), skip retrying for 60s so every navigation stays instant instead
+ * of stalling on AWS SDK credential/retry timeouts.
+ */
+const DYNAMO_COOLDOWN_MS = 60_000;
+let dynamoCooldownUntil = 0;
+
+function shouldQueryDynamo(): boolean {
+  if (!isDynamoRuntimeConfigured()) return false;
+  return Date.now() >= dynamoCooldownUntil;
+}
+
+function tripDynamoCooldown(): void {
+  dynamoCooldownUntil = Date.now() + DYNAMO_COOLDOWN_MS;
+}
+
+function getSampleHomePageData(): HomePageData {
+  return {
+    settings: DEFAULT_SITE_SETTINGS,
+    homepage: DEFAULT_HOMEPAGE_CONFIG,
+    goldCategories: getSampleCategories("gold"),
+    silverCategories: getSampleCategories("silver"),
+    featuredAlbums: getSampleAlbumsByMetal("gold").filter((a) => a.isFeatured),
+    featuredDesigns: getSampleFeaturedDesigns(5),
+    usingSampleData: true,
+  };
+}
+
+/**
+ * Request-memoized site settings loader shared by PublicLayout and child routes
+ * so settings are queried at most once per navigation.
+ */
+export const safeGetSiteSettings = cache(async (): Promise<SiteSettings> => {
+  if (!shouldQueryDynamo()) {
+    return DEFAULT_SITE_SETTINGS;
+  }
+  try {
+    return await getSiteSettings();
+  } catch {
+    tripDynamoCooldown();
+    return DEFAULT_SITE_SETTINGS;
+  }
+});
+
+/**
  * Loads homepage data using parallel DynamoDB Query/GetItem operations (zero Scan).
- * Gracefully serves the demonstration 10-Gold / 11-Silver catalogue when DynamoDB
- * has not yet been connected or populated, so local dev previews work seamlessly.
+ * Short-circuits instantly to the demonstration 10-Gold / 11-Silver catalogue when
+ * DynamoDB is not configured locally or temporarily unreachable.
  */
 export async function loadHomePageData(): Promise<HomePageData> {
+  if (!shouldQueryDynamo()) {
+    return getSampleHomePageData();
+  }
+
   try {
     const [
       settings,
@@ -59,7 +110,7 @@ export async function loadHomePageData(): Promise<HomePageData> {
       featuredAlbums,
       featuredDesigns,
     ] = await Promise.all([
-      getSiteSettings(),
+      safeGetSiteSettings(),
       getHomepageConfig(),
       listCategoriesByMetal("gold", { activeOnly: true }),
       listCategoriesByMetal("silver", { activeOnly: true }),
@@ -91,23 +142,8 @@ export async function loadHomePageData(): Promise<HomePageData> {
       featuredDesigns,
     };
   } catch {
-    return {
-      settings: DEFAULT_SITE_SETTINGS,
-      homepage: DEFAULT_HOMEPAGE_CONFIG,
-      goldCategories: getSampleCategories("gold"),
-      silverCategories: getSampleCategories("silver"),
-      featuredAlbums: getSampleAlbumsByMetal("gold").filter((a) => a.isFeatured),
-      featuredDesigns: getSampleFeaturedDesigns(5),
-      usingSampleData: true,
-    };
-  }
-}
-
-export async function safeGetSiteSettings(): Promise<SiteSettings> {
-  try {
-    return await getSiteSettings();
-  } catch {
-    return DEFAULT_SITE_SETTINGS;
+    tripDynamoCooldown();
+    return getSampleHomePageData();
   }
 }
 
@@ -117,12 +153,21 @@ export async function loadMetalLandingData(metal: MetalType): Promise<{
   designs: DesignSummaryRecord[];
   settings: SiteSettings;
 }> {
+  if (!shouldQueryDynamo()) {
+    return {
+      categories: getSampleCategories(metal),
+      albums: getSampleAlbumsByMetal(metal),
+      designs: getSampleDesignsByMetal(metal),
+      settings: DEFAULT_SITE_SETTINGS,
+    };
+  }
+
   try {
     const [categories, albums, designs, settings] = await Promise.all([
       listCategoriesByMetal(metal, { activeOnly: true }),
       listAlbumsByMetal(metal, { status: "published", limit: 60 }),
       listDesignsByMetal(metal, { status: "published", limit: 24 }),
-      getSiteSettings(),
+      safeGetSiteSettings(),
     ]);
     if (categories.length === 0 && albums.length === 0) {
       return {
@@ -134,6 +179,7 @@ export async function loadMetalLandingData(metal: MetalType): Promise<{
     }
     return { categories, albums, designs, settings };
   } catch {
+    tripDynamoCooldown();
     return {
       categories: getSampleCategories(metal),
       albums: getSampleAlbumsByMetal(metal),
@@ -144,10 +190,20 @@ export async function loadMetalLandingData(metal: MetalType): Promise<{
 }
 
 export async function loadCategoryPageData(metal: MetalType, categorySlug: string) {
+  if (!shouldQueryDynamo()) {
+    const sampleCat = getSampleCategoryBySlug(metal, categorySlug);
+    return {
+      category: sampleCat,
+      albums: sampleCat ? getSampleAlbumsByCategory(sampleCat.id) : [],
+      settings: DEFAULT_SITE_SETTINGS,
+      allCategories: getSampleCategories(metal),
+    };
+  }
+
   try {
     const [category, settings, allCategories] = await Promise.all([
       getCategoryBySlug(metal, categorySlug),
-      getSiteSettings(),
+      safeGetSiteSettings(),
       listCategoriesByMetal(metal, { activeOnly: true }),
     ]);
     if (!category) {
@@ -166,6 +222,7 @@ export async function loadCategoryPageData(metal: MetalType, categorySlug: strin
     const albums = await listAlbumsByCategory(category.id, { status: "published" });
     return { category, albums, settings, allCategories };
   } catch {
+    tripDynamoCooldown();
     const sampleCat = getSampleCategoryBySlug(metal, categorySlug);
     return {
       category: sampleCat,
@@ -181,8 +238,17 @@ export async function loadAlbumPageData(slug: string): Promise<{
   designs: DesignSummaryRecord[];
   settings: SiteSettings;
 }> {
+  if (!shouldQueryDynamo()) {
+    const sampleAlbum = getSampleAlbumBySlug(slug);
+    return {
+      album: sampleAlbum,
+      designs: sampleAlbum ? getSampleDesignsByAlbum(sampleAlbum.id) : [],
+      settings: DEFAULT_SITE_SETTINGS,
+    };
+  }
+
   try {
-    const [album, settings] = await Promise.all([getAlbumBySlug(slug), getSiteSettings()]);
+    const [album, settings] = await Promise.all([getAlbumBySlug(slug), safeGetSiteSettings()]);
     if (!album || album.status !== "published") {
       const sampleAlbum = getSampleAlbumBySlug(slug);
       if (sampleAlbum) {
@@ -197,6 +263,7 @@ export async function loadAlbumPageData(slug: string): Promise<{
     const { designs } = await getAlbumWithDesigns(album.id, { publishedOnly: true });
     return { album, designs, settings };
   } catch {
+    tripDynamoCooldown();
     const sampleAlbum = getSampleAlbumBySlug(slug);
     return {
       album: sampleAlbum,
@@ -211,8 +278,21 @@ export async function loadDesignPageData(slug: string): Promise<{
   relatedDesigns: DesignSummaryRecord[];
   settings: SiteSettings;
 }> {
+  if (!shouldQueryDynamo()) {
+    const sampleDesign = getSampleDesignBySlug(slug);
+    return {
+      design: sampleDesign,
+      relatedDesigns: sampleDesign
+        ? getSampleDesignsByAlbum(sampleDesign.albumId).filter(
+            (i) => i.id !== sampleDesign.id
+          )
+        : [],
+      settings: DEFAULT_SITE_SETTINGS,
+    };
+  }
+
   try {
-    const [design, settings] = await Promise.all([getDesignBySlug(slug), getSiteSettings()]);
+    const [design, settings] = await Promise.all([getDesignBySlug(slug), safeGetSiteSettings()]);
     if (!design || design.status !== "published") {
       const sampleDesign = getSampleDesignBySlug(slug);
       if (sampleDesign) {
@@ -227,6 +307,7 @@ export async function loadDesignPageData(slug: string): Promise<{
     const relatedDesigns = designs.filter((item) => item.id !== design.id).slice(0, 8);
     return { design, relatedDesigns, settings };
   } catch {
+    tripDynamoCooldown();
     const sampleDesign = getSampleDesignBySlug(slug);
     return {
       design: sampleDesign,

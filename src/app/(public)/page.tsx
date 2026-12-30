@@ -2,8 +2,8 @@ import { ArrowRight, Award, Instagram, MessageCircle, ShieldCheck, Sparkles } fr
 import Link from "next/link";
 import { AlbumCard } from "@/components/public/AlbumCard";
 import { ArtisanHero } from "@/components/public/ArtisanHero";
-import { CategoryRingRow } from "@/components/public/CategoryRingRow";
 import { DesignCard } from "@/components/public/DesignCard";
+import { MetalCategoryTabs } from "@/components/public/MetalCategoryTabs";
 import { OrnamentalDivider } from "@/components/public/OrnamentalDivider";
 import { loadHomePageData } from "@/lib/db/catalogue.service";
 import { DEFAULT_HOMEPAGE_CONFIG } from "@/lib/db/defaults";
@@ -34,8 +34,6 @@ export default async function HomePage() {
     featuredDesigns,
   } = await loadHomePageData();
 
-  const showcaseCategories = [...goldCategories.slice(0, 3), ...silverCategories.slice(0, 2)];
-
   const galleryFallback = [
     { src: "/images/showcase-gold.jpg", label: "Temple Gold Craft" },
     { src: "/images/hero-gold-editorial.jpg", label: "Bridal Heritage" },
@@ -49,44 +47,14 @@ export default async function HomePage() {
 
   return (
     <div className="bg-[#FAF4EB]">
-      {/* 1. 65% / 35% Hero with Full-Area Rotating Gold & Silver BG + Craftsman Photo */}
+      {/* 1. Unified "The Art of Handmade" Hero with Custom Jewellery Illustration */}
       <ArtisanHero config={homepage.heroCraft ?? DEFAULT_HOMEPAGE_CONFIG.heroCraft!} />
 
-      {/* 2. Circular Category Showcase Row */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 lg:py-20">
-        {showcaseCategories.length > 0 ? (
-          <CategoryRingRow categories={showcaseCategories} />
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
-            {[
-              { name: "Bridal Harams", href: "/gold", img: "/images/showcase-gold.jpg" },
-              { name: "Temple Necklaces", href: "/gold", img: "/images/hero-gold-editorial.jpg" },
-              { name: "Gold Jhumkas", href: "/gold", img: "/images/showcase-gold.jpg" },
-              { name: "Sterling Silver", href: "/silver", img: "/images/showcase-silver.jpg" },
-            ].map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                className="group flex flex-col items-center text-center"
-              >
-                <div className="h-32 w-32 sm:h-36 sm:w-36 rounded-full overflow-hidden gold-ring bg-[#4A1219] transition-transform duration-300 group-hover:scale-105">
-                  <img
-                    src={item.img}
-                    alt={item.name}
-                    className="h-full w-full object-cover group-hover:scale-110 transition duration-500"
-                  />
-                </div>
-                <h3 className="mt-5 font-display text-lg font-semibold uppercase tracking-[0.12em] text-[#4A1219]">
-                  {item.name}
-                </h3>
-                <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#6E5A52]">
-                  View Collection <ArrowRight className="h-3 w-3" />
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+      {/* 2. Gold / Silver Category Tabs (Gold default; fetches Silver categories on switch) */}
+      <MetalCategoryTabs
+        initialGoldCategories={goldCategories}
+        initialSilverCategories={silverCategories}
+      />
 
       {/* 3. Signature Creations / Featured Albums & Designs */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 lg:pb-20">

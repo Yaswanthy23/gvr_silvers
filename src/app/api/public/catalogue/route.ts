@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listAlbumsByCategory, listAlbumsByMetal } from "@/lib/db/albums.repo";
-import { listCategoriesByMetal } from "@/lib/db/categories.repo";
-import { listDesignsByMetal } from "@/lib/db/designs.repo";
+import { listAlbumsByCategory } from "@/lib/db/albums.repo";
+import { loadMetalLandingData } from "@/lib/db/catalogue.service";
 import { isValidMetal } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -22,20 +21,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ albums });
     }
 
+    const { categories, albums, designs } = await loadMetalLandingData(metalParam);
+
     if (type === "categories") {
-      const categories = await listCategoriesByMetal(metalParam, { activeOnly: true });
       return NextResponse.json({ categories });
     }
 
     if (type === "designs") {
-      const designs = await listDesignsByMetal(metalParam, { status: "published", limit: 60 });
       return NextResponse.json({ designs });
     }
-
-    const [categories, albums] = await Promise.all([
-      listCategoriesByMetal(metalParam, { activeOnly: true }),
-      listAlbumsByMetal(metalParam, { status: "published", limit: 60 }),
-    ]);
 
     return NextResponse.json({ categories, albums });
   } catch (err) {

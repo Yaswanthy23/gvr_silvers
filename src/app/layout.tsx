@@ -51,7 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${jakarta.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${cormorant.variable} ${jakarta.variable}`}>
       <body className="min-h-screen antialiased bg-[#FAF4EB] text-[#2E1A18]">
         {children}
       </body>

@@ -137,7 +137,7 @@ export function AnimatedJewelleryBackground() {
             style={{ objectPosition: slide.objectPosition }}
             className={`absolute inset-0 h-full w-full object-cover will-change-transform transition-all duration-[1400ms] ease-in-out ${
               isActive
-                ? `opacity-90 brightness-[0.88] contrast-[1.08] ${
+                ? `opacity-95 brightness-[0.94] contrast-[1.06] ${
                     reducedMotion ? "scale-100" : slide.driftClass
                   }`
                 : "opacity-0 scale-100"

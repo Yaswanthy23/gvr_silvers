@@ -65,3 +65,21 @@ export function isAwsConfigured(): boolean {
   return Boolean(process.env.DYNAMODB_TABLE_NAME || process.env.AWS_REGION || process.env.APP_REGION);
 }
 
+/**
+ * Returns true only when DynamoDB connection details or AWS runtime credentials
+ * are explicitly present. Avoids blocking every SSR navigation on EC2/IMDS
+ * credential timeouts (`169.254.169.254`) in unconfigured local dev environments.
+ */
+export function isDynamoRuntimeConfigured(): boolean {
+  return Boolean(
+    process.env.DYNAMODB_ENDPOINT ||
+      process.env.DYNAMODB_TABLE_NAME ||
+      (process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY) ||
+      process.env.AWS_PROFILE ||
+      process.env.AWS_EXECUTION_ENV ||
+      process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI ||
+      process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI ||
+      process.env.AWS_WEB_IDENTITY_TOKEN_FILE
+  );
+}
+

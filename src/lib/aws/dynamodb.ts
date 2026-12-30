@@ -15,6 +15,7 @@ export function getDynamoDocClient(): DynamoDBDocumentClient {
   const endpoint = getDynamoEndpoint();
   const baseClient = new DynamoDBClient({
     region: getAwsRegion(),
+    maxAttempts: 2,
     ...(endpoint ? { endpoint } : {}),
   });
 

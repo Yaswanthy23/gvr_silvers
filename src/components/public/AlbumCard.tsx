@@ -2,38 +2,54 @@ import { ArrowRight, Images } from "lucide-react";
 import Link from "next/link";
 import { resolveMediaUrl } from "@/lib/media";
 import type { AlbumRecord } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { ShareButton } from "./ShareButton";
 
 export function AlbumCard({ album }: { album: AlbumRecord }) {
+  const isGold = album.metal === "gold";
   const imageSrc =
     resolveMediaUrl(album.coverThumbKey || album.coverImageKey) ||
-    (album.metal === "silver" ? "/images/showcase-silver.jpg" : "/images/showcase-gold.jpg");
+    (isGold ? "/images/showcase-gold.jpg" : "/images/showcase-silver.jpg");
 
   return (
-    <article className="group flex flex-col bg-[#FAF4EB] border border-[#DEC9A7] hover:border-[#C89D58] transition luxury-shadow">
-      <div className="relative aspect-[4/5] overflow-hidden bg-[#360C11]">
+    <article
+      className={cn(
+        "group flex flex-col overflow-hidden rounded-2xl border transition-all duration-300 hover:-translate-y-0.5",
+        isGold
+          ? "border-[#DEC9A7]/85 bg-[#FAF4EB] shadow-[0_8px_22px_-16px_rgba(74,18,25,0.3)] hover:border-[#C89D58] hover:shadow-[0_16px_32px_-18px_rgba(149,105,43,0.4)]"
+          : "border-[#CDD4DE]/95 bg-[#F8F9FB] shadow-[0_8px_22px_-16px_rgba(31,39,51,0.22)] hover:border-[#8D97A6] hover:shadow-[0_16px_32px_-18px_rgba(31,39,51,0.3)]"
+      )}
+    >
+      <div
+        className={cn(
+          "relative aspect-[4/5] overflow-hidden",
+          isGold ? "bg-[#F4EADC]" : "bg-[#ECEFF4]"
+        )}
+      >
         <Link href={`/albums/${album.slug}`} className="block h-full w-full">
           <img
             src={imageSrc}
             alt={album.title}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#360C11]/70 via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1E080B]/55 via-transparent to-transparent" />
         </Link>
 
-        {/* Top Badges */}
+        {/* Subtle Top Badges */}
         <div className="absolute top-3 left-3 flex items-center gap-1.5">
           <span
-            className={`px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] ${
-              album.metal === "gold"
-                ? "bg-[#C89D58] text-[#2E1A18]"
-                : "bg-[#FAF4EB] text-[#4A1219]"
-            }`}
+            className={cn(
+              "rounded-full px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.14em] shadow-xs",
+              isGold
+                ? "bg-[#D3AB63] text-[#241306]"
+                : "bg-[#E6EAF0] text-[#1A2029]"
+            )}
           >
             {album.metal}
           </span>
           {album.isFeatured && (
-            <span className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] bg-[#4A1219] text-[#DFC084]">
+            <span className="rounded-full bg-[#3B0E14]/90 px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#DFC084] backdrop-blur-xs">
               Featured
             </span>
           )}
@@ -49,31 +65,53 @@ export function AlbumCard({ album }: { album: AlbumRecord }) {
           />
         </div>
 
-        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] text-[#FAF4EB]">
-          <span className="inline-flex items-center gap-1.5 bg-[#360C11]/80 px-2.5 py-1 backdrop-blur-xs">
-            <Images className="h-3.5 w-3.5 text-[#DFC084]" />
+        <div className="absolute bottom-3 left-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1E080B]/70 px-2.5 py-1 text-[10.5px] font-medium text-[#FAF4EB] backdrop-blur-xs">
+            <Images className="h-3 w-3 text-[#DFC084]" />
             {album.designCount} {album.designCount === 1 ? "Design" : "Designs"}
           </span>
         </div>
       </div>
 
-      <div className="p-4 flex flex-col flex-1 text-center">
+      <div className="p-4 flex flex-col flex-1">
         {album.categoryName && (
-          <p className="text-[10px] uppercase tracking-[0.2em] text-[#95692B] font-medium">
+          <p
+            className={cn(
+              "text-[10px] font-semibold uppercase tracking-[0.18em]",
+              isGold ? "text-[#95692B]" : "text-[#586272]"
+            )}
+          >
             {album.categoryName}
           </p>
         )}
-        <Link href={`/albums/${album.slug}`}>
-          <h3 className="mt-1 font-display text-xl font-medium text-[#4A1219] group-hover:text-[#95692B] transition line-clamp-1">
+        <Link href={`/albums/${album.slug}`} className="mt-1">
+          <h3
+            className={cn(
+              "font-display text-[19px] font-semibold leading-snug line-clamp-1 transition-colors",
+              isGold
+                ? "text-[#4A1219] group-hover:text-[#95692B]"
+                : "text-[#1E242E] group-hover:text-[#4F5969]"
+            )}
+          >
             {album.title}
           </h3>
         </Link>
-        <div className="mt-3 pt-3 border-t border-[#DEC9A7]/70 flex items-center justify-center">
+        <div
+          className={cn(
+            "mt-auto pt-3 flex items-center justify-between border-t",
+            isGold ? "border-[#E9DAC1]" : "border-[#E1E5EC]"
+          )}
+        >
           <Link
             href={`/albums/${album.slug}`}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#4A1219] group-hover:text-[#95692B] transition"
+            className={cn(
+              "inline-flex w-full items-center justify-between text-[11px] font-bold uppercase tracking-[0.14em] transition-colors",
+              isGold
+                ? "text-[#4A1219] group-hover:text-[#95692B]"
+                : "text-[#232A36] group-hover:text-[#525D6E]"
+            )}
           >
-            Open Album
+            <span>Open Album</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
           </Link>
         </div>
@@ -81,4 +119,3 @@ export function AlbumCard({ album }: { album: AlbumRecord }) {
     </article>
   );
 }
-
