@@ -1,145 +1,127 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export const INTRO_SESSION_KEY = "gvr_intro_splash_v1";
-const TRANSITION_DURATION_MS = 750;
-const LOADER_DURATION_SECONDS = 3;
-const SWIPE_UP_THRESHOLD_PX = 36;
+export const INTRO_SESSION_KEY = "gvr_intro_splash_v6";
+const STEP_ONE_MS = 1480; // Highlight "Shaped"
+const STEP_TWO_MS = 1920; // Highlight "Stone set"
+const STEP_THREE_MS = 2360; // Highlight "Polished"
+const SEQUENCE_END_MS = 2780; // Natural animation completion
+const FADE_OUT_MS = 550;
 
-export type IntroState =
-  | "INTRO_PLAYING"
-  | "INTRO_COMPLETE"
-  | "ENTERING_HOME"
-  | "HIDDEN";
+const PROCESS_STEPS = [
+  { key: "shaped", label: "Shaped" },
+  { key: "stone-set", label: "Stone set" },
+  { key: "polished", label: "Polished" },
+] as const;
 
-interface JewelleryPieceConfig {
-  name: "haram" | "choker" | "earl" | "earr" | "bang" | "tikka";
-  x: number;
-  y: number;
-  delay: number;
-  src: string;
-}
-
-interface JewelleryPieceRuntime extends JewelleryPieceConfig {
-  img: HTMLImageElement;
-  spin: number;
-  v: number;
-  h: number;
-  hv: number;
-}
-
-interface Spark {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  l: number;
-}
-
-/** Exact piece coordinates, staggered delays, and extracted WebP assets from jewellery_loader.html */
-const PIECES: JewelleryPieceConfig[] = [
-  { name: "haram", x: 192, y: 122, delay: 0, src: "/images/loader/haram.webp" },
-  { name: "choker", x: 206, y: 27, delay: 0.3, src: "/images/loader/choker.webp" },
-  { name: "earl", x: 25, y: 323, delay: 0.6, src: "/images/loader/earl.webp" },
-  { name: "earr", x: 604, y: 336, delay: 0.75, src: "/images/loader/earr.webp" },
-  { name: "bang", x: 8, y: 555, delay: 0.9, src: "/images/loader/bang.webp" },
-  { name: "tikka", x: 501, y: 608, delay: 1.1, src: "/images/loader/tikka.webp" },
-];
-
-declare global {
-  interface Window {
-    setProgress?: (value: number) => void;
+function StepIcon({ stepKey }: { stepKey: (typeof PROCESS_STEPS)[number]["key"] }) {
+  if (stepKey === "shaped") {
+    return (
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 19l9-9" />
+        <path d="M12.5 5.5l6 6" strokeWidth="3.2" />
+        <path d="M14.5 3.5l6 6" strokeWidth="1.2" />
+      </svg>
+    );
   }
+
+  if (stepKey === "stone-set") {
+    return (
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M6 3h12l4 6-10 12L2 9l4-6z" />
+        <path d="M2 9h20" />
+        <path d="M10 3l-2 6 4 12 4-12-2-6" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="14" r="6" fill="none" />
+      <path d="M9.2 8.2L11 6l1.8 2.2" />
+      <path d="M18.5 3.5v4" />
+      <path d="M16.5 5.5h4" />
+    </svg>
+  );
 }
 
 /**
- * Global Full-Screen Jewellery Opening Experience (`100vw × 100dvh`, `z-[9999]`).
+ * GVR Gold & Silver Brand-Introduction Preloader.
  *
- * Lifecycle states:
- * - INTRO_PLAYING:  Full-screen Canvas animation runs (~3s). Homepage hidden, scrolling disabled.
- *                   Scrolling during playback does NOT interrupt the animation.
- * - INTRO_COMPLETE: Final jewellery composition stays visible and interactive on screen.
- *                   Homepage remains hidden. Displays "SCROLL TO EXPLORE" with gentle arrow.
- *                   Waits indefinitely for mouse-wheel down (desktop) or swipe up (mobile).
- * - ENTERING_HOME:  Smooth 750ms fade-out reveals the homepage underneath and restores scrolling.
- * - HIDDEN:         Unmounted cleanly once skipped, reduced-motion, or transition completes.
+ * - Carries explicit SVG presentation attributes (`fill="none"`, `stroke`, `strokeWidth`)
+ *   and safe inline container styles so it can NEVER flash a black circle or oversized SVG
+ *   even if stylesheets load late.
+ * - Automatically closes ONCE both `animationCompleted && applicationReady` are true.
+ * - No mouse, click, double-click, touch, or keyboard interaction is ever required.
+ * - Plays once per browser session and respects prefers-reduced-motion.
  */
 export function IntroSplash() {
-  const [introState, setIntroState] = useState<IntroState>("INTRO_PLAYING");
+  const [mounted, setMounted] = useState(true);
+  const [fadingOut, setFadingOut] = useState(false);
+  const [activeStep, setActiveStep] = useState(-1);
+  const [animationCompleted, setAnimationCompleted] = useState(false);
+  const [applicationReady, setApplicationReady] = useState(false);
+  const [logoReady, setLogoReady] = useState(false);
+  const [artReady, setArtReady] = useState(false);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fillRef = useRef<HTMLDivElement | null>(null);
-  const stateRef = useRef<IntroState>("INTRO_PLAYING");
-  const transitionStartedRef = useRef(false);
-  const exitTimerRef = useRef<number | null>(null);
-  const touchStartYRef = useRef<number | null>(null);
+  const logoImgRef = useRef<HTMLImageElement | null>(null);
+  const artImgRef = useRef<HTMLImageElement | null>(null);
+  const doneRef = useRef(false);
 
+  // Ensure cached images mark ready immediately on hydration
   useEffect(() => {
-    stateRef.current = introState;
-  }, [introState]);
-
-  const markSessionSeen = useCallback(() => {
-    try {
-      sessionStorage.setItem(INTRO_SESSION_KEY, "1");
-    } catch {
-      // ignore storage restrictions
-    }
+    if (logoImgRef.current?.complete) setLogoReady(true);
+    if (artImgRef.current?.complete) setArtReady(true);
   }, []);
 
-  const unlockScroll = useCallback(() => {
-    document.documentElement.style.overflow = "";
-    document.body.style.overflow = "";
-  }, []);
-
-  const lockScroll = useCallback(() => {
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-  }, []);
-
-  /** Immediately reveal homepage (used for Skip Intro, returning session, reduced motion, or failure). */
-  const revealImmediately = useCallback(() => {
-    if (exitTimerRef.current !== null) {
-      window.clearTimeout(exitTimerRef.current);
-      exitTimerRef.current = null;
-    }
-    transitionStartedRef.current = true;
-    markSessionSeen();
-    document.documentElement.classList.remove("gvr-intro-active");
-    document.documentElement.classList.add("gvr-skip-intro");
-    unlockScroll();
-    setIntroState("HIDDEN");
-  }, [markSessionSeen, unlockScroll]);
-
-  /** Smooth 750ms transition into the homepage (triggered ONLY by scroll/swipe after INTRO_COMPLETE). */
-  const enterHome = useCallback(() => {
-    if (transitionStartedRef.current) return;
-    if (stateRef.current !== "INTRO_COMPLETE") return;
-
-    transitionStartedRef.current = true;
-    stateRef.current = "ENTERING_HOME";
-    markSessionSeen();
-
-    // Reveal the homepage underneath while the loader fades out on top
-    document.documentElement.classList.remove("gvr-intro-active");
-    setIntroState("ENTERING_HOME");
-
-    exitTimerRef.current = window.setTimeout(() => {
-      document.documentElement.classList.add("gvr-skip-intro");
-      unlockScroll();
-      try {
-        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-      } catch {
-        window.scrollTo(0, 0);
-      }
-      setIntroState("HIDDEN");
-      exitTimerRef.current = null;
-    }, TRANSITION_DURATION_MS);
-  }, [markSessionSeen, unlockScroll]);
-
-  // Initial session / reduced-motion check + `loader-complete` event listener
+  // Session / reduced-motion guard, animation timeline & page readiness
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    const finishImmediate = () => {
+      try {
+        sessionStorage.setItem(INTRO_SESSION_KEY, "1");
+      } catch {
+        // ignore storage errors
+      }
+      document.documentElement.classList.remove("gvr-intro-active");
+      document.documentElement.classList.add("gvr-skip-intro");
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+      doneRef.current = true;
+      setMounted(false);
+    };
 
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let seen = false;
@@ -150,448 +132,349 @@ export function IntroSplash() {
     }
 
     if (reduced || seen) {
-      revealImmediately();
+      finishImmediate();
       return;
     }
 
     document.documentElement.classList.add("gvr-intro-active");
-    lockScroll();
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
 
-    const handleLoaderComplete = () => {
-      if (transitionStartedRef.current) return;
-      if (stateRef.current === "INTRO_PLAYING") {
-        setIntroState("INTRO_COMPLETE");
-      }
-    };
+    let cancelled = false;
+    const timers: number[] = [];
+    let onLoadHandler: (() => void) | null = null;
 
-    window.addEventListener("loader-complete", handleLoaderComplete);
-
-    return () => {
-      window.removeEventListener("loader-complete", handleLoaderComplete);
-      if (exitTimerRef.current !== null) {
-        window.clearTimeout(exitTimerRef.current);
-        exitTimerRef.current = null;
-      }
-    };
-  }, [lockScroll, revealImmediately]);
-
-  const isHidden = introState === "HIDDEN";
-
-  // Preserve exact Canvas 2D choreography, images, parallax, sparks, and tap-to-spin physics
-  useEffect(() => {
-    if (isHidden) return;
-
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      revealImmediately();
-      return;
+    if (document.readyState === "complete") {
+      setApplicationReady(true);
+    } else {
+      onLoadHandler = () => {
+        if (!cancelled) setApplicationReady(true);
+      };
+      window.addEventListener("load", onLoadHandler, { once: true });
     }
 
-    let rafId = 0;
-    let cancelled = false;
-    let failedCount = 0;
-
-    let W = 0;
-    let H = 0;
-    let S = 1;
-    let ox = 0;
-    let oy = 0;
-    let px = 0;
-    let py = 0;
-    let tx = 0;
-    let ty = 0;
-    let sparks: Spark[] = [];
-    let progress = 0;
-    let auto = true;
-    let done = false;
-    let t0: number | null = null;
-    let last: number | null = null;
-
-    const runtimes: JewelleryPieceRuntime[] = PIECES.map((cfg) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.onerror = () => {
-        failedCount += 1;
-        if (!cancelled && failedCount === PIECES.length) {
-          revealImmediately();
-        }
-      };
-      img.src = cfg.src;
-      return { ...cfg, img, spin: 0, v: 0, h: 0, hv: 0 };
-    });
-
-    const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
-      W = window.innerWidth;
-      H = window.innerHeight;
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // Slight bottom breathing room so bangles & tikka stay clear of "SCROLL TO EXPLORE"
-      S = Math.min(W / 760, (H - 110) / 760);
-      ox = (W - 736 * S) / 2;
-      oy = (H - 96 - 736 * S) / 2;
-    };
-
-    const burst = (x: number, y: number, n: number) => {
-      for (let k = 0; k < n; k += 1) {
-        const angle = Math.random() * 6.28;
-        const speed = 30 + Math.random() * 120;
-        sparks.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          l: 1,
-        });
-      }
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (W <= 0 || H <= 0) return;
-      tx = e.clientX / W - 0.5;
-      ty = e.clientY / H - 0.5;
-      if (Math.random() < 0.35) {
-        burst(e.clientX, e.clientY, 1);
-      }
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      const x = (e.clientX - ox) / S;
-      const y = (e.clientY - oy) / S;
-      burst(e.clientX, e.clientY, 24);
-      const hit = [...runtimes]
-        .reverse()
-        .find(
-          (p) =>
-            p.img.width > 0 &&
-            x > p.x &&
-            x < p.x + p.img.width &&
-            y > p.y &&
-            y < p.y + p.img.height
-        );
-      if (hit) {
-        if (hit.name === "bang") {
-          hit.hv = 650;
-        } else {
-          hit.v += 9;
-        }
-      }
-    };
-
-    const setProgress = (value: number) => {
-      auto = false;
-      progress = Math.max(0, Math.min(100, value));
-    };
-    window.setProgress = setProgress;
-
-    const frame = (now: number) => {
-      if (cancelled) return;
-
-      try {
-        if (t0 === null) t0 = now;
-        const t = (now - t0) / 1000;
-        const dt = Math.min(0.033, (now - (last ?? now)) / 1000);
-        last = now;
-
-        if (auto && !done) {
-          progress = Math.min(100, (t / LOADER_DURATION_SECONDS) * 100);
-        }
-
-        if (fillRef.current) {
-          fillRef.current.style.width = `${progress}%`;
-        }
-
-        if (progress >= 100 && !done) {
-          done = true;
-          // Dispatch existing loader-complete event; DO NOT auto-dismiss
-          window.dispatchEvent(new Event("loader-complete"));
-        }
-
-        ctx.clearRect(0, 0, W, H);
-        px += (tx - px) * 0.08;
-        py += (ty - py) * 0.08;
-
-        runtimes.forEach((p, k) => {
-          if (!p.img.width) return;
-
-          const u = Math.max(0, Math.min(1, (t - p.delay) / 1.3));
-          const e = 1 - (1 - u) ** 3;
-          if (!u) return;
-
-          p.v *= Math.exp(-1.8 * dt);
-          p.spin += p.v * dt;
-          if (p.v < 2) {
-            p.spin += (Math.round(p.spin / 6.2832) * 6.2832 - p.spin) * Math.min(1, 4 * dt);
-          }
-
-          if (p.h > 0 || p.hv > 0) {
-            p.hv -= 1800 * dt;
-            p.h += p.hv * dt;
-            if (p.h < 0) {
-              p.h = 0;
-              p.hv = Math.abs(p.hv) > 120 ? -p.hv * 0.5 : 0;
-            }
-          }
-
-          const w = p.img.width;
-          let y = p.y - (1 - e) * 800;
-          const x = p.x;
-          let a = p.spin + (1 - e) * 6.2832 + px * 0.5;
-          let r = 0;
-
-          if (p.name === "bang") {
-            a = 0;
-            y = p.y - p.h;
-            if (u < 1) {
-              const q =
-                u < 0.55
-                  ? 1 - (u / 0.55) ** 2
-                  : Math.abs(Math.sin(((u - 0.55) / 0.45) * 9.42)) * (1 - u) * 0.5;
-              y -= q * 700;
-              r = q * 0.2;
-            }
-          }
-
-          if (p.name.startsWith("ear")) {
-            r = Math.sin(t * 2.2 + k) * 0.05;
-          }
-
-          const depth = ((k % 3) + 1) * 7;
-          ctx.save();
-          ctx.translate(ox + (x + w / 2 + px * depth) * S, oy + (y + py * depth) * S);
-          ctx.rotate(r);
-          const cs = Math.cos(a);
-          ctx.scale(S * (Math.abs(cs) < 0.08 ? 0.08 : cs), S);
-          ctx.shadowColor = "#0009";
-          ctx.shadowBlur = 18;
-          ctx.shadowOffsetY = 10;
-          ctx.drawImage(p.img, -w / 2, 0);
-          ctx.restore();
-        });
-
-        ctx.fillStyle = "#ffe9ad";
-        sparks = sparks.filter((s) => {
-          s.l -= dt * 1.6;
-          return s.l > 0;
-        });
-        for (const s of sparks) {
-          s.x += s.vx * dt;
-          s.y += s.vy * dt;
-          const z = 5 * s.l;
-          ctx.fillRect(s.x - z, s.y - 0.5, 2 * z, 1);
-          ctx.fillRect(s.x - 0.5, s.y - z, 1, 2 * z);
-        }
-
-        rafId = window.requestAnimationFrame(frame);
-      } catch {
-        revealImmediately();
-      }
-    };
-
-    window.addEventListener("resize", resize);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerdown", onPointerDown);
-    resize();
-    rafId = window.requestAnimationFrame(frame);
+    // Sequential craftsmanship step highlights
+    timers.push(window.setTimeout(() => !cancelled && setActiveStep(0), STEP_ONE_MS));
+    timers.push(window.setTimeout(() => !cancelled && setActiveStep(1), STEP_TWO_MS));
+    timers.push(window.setTimeout(() => !cancelled && setActiveStep(2), STEP_THREE_MS));
+    timers.push(
+      window.setTimeout(() => !cancelled && setAnimationCompleted(true), SEQUENCE_END_MS)
+    );
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
-      canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerdown", onPointerDown);
-      if (window.setProgress === setProgress) {
-        delete window.setProgress;
+      timers.forEach((id) => window.clearTimeout(id));
+      if (onLoadHandler) window.removeEventListener("load", onLoadHandler);
+      if (!doneRef.current) {
+        document.documentElement.classList.remove("gvr-intro-active");
+        document.documentElement.style.overflow = "";
+        document.body.style.overflow = "";
       }
     };
-    // Run canvas loop once while overlay is mounted; stops automatically on unmount (HIDDEN).
-  }, [isHidden, revealImmediately]);
+  }, []);
 
-  // Scroll-to-enter listeners (active across splash; ONLY transitions when state === INTRO_COMPLETE)
+  // Automatically close ONCE both animationCompleted && applicationReady are true
   useEffect(() => {
-    if (isHidden) return;
+    const shouldClose = animationCompleted && applicationReady;
+    if (!shouldClose || doneRef.current) return;
 
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      if (stateRef.current === "INTRO_COMPLETE" && e.deltaY > 0) {
-        enterHome();
-      }
-    };
+    doneRef.current = true;
 
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length > 0) {
-        touchStartYRef.current = e.touches[0].clientY;
-      }
-    };
+    try {
+      sessionStorage.setItem(INTRO_SESSION_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
 
-    const onTouchMove = (e: TouchEvent) => {
-      e.preventDefault();
-      if (
-        stateRef.current === "INTRO_COMPLETE" &&
-        touchStartYRef.current !== null &&
-        e.touches.length > 0
-      ) {
-        const deltaY = touchStartYRef.current - e.touches[0].clientY;
-        if (deltaY >= SWIPE_UP_THRESHOLD_PX) {
-          touchStartYRef.current = null;
-          enterHome();
-        }
-      }
-    };
+    document.documentElement.classList.remove("gvr-intro-active");
+    setFadingOut(true);
+    window.dispatchEvent(new Event("loader-complete"));
 
-    const onTouchEnd = (e: TouchEvent) => {
-      if (
-        stateRef.current === "INTRO_COMPLETE" &&
-        touchStartYRef.current !== null &&
-        e.changedTouches.length > 0
-      ) {
-        const deltaY = touchStartYRef.current - e.changedTouches[0].clientY;
-        if (deltaY >= SWIPE_UP_THRESHOLD_PX) {
-          enterHome();
-        }
-      }
-      touchStartYRef.current = null;
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        stateRef.current === "INTRO_COMPLETE" &&
-        (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ")
-      ) {
-        e.preventDefault();
-        enterHome();
-      }
-    };
-
-    window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-    window.addEventListener("touchend", onTouchEnd, { passive: true });
-    window.addEventListener("keydown", onKeyDown);
+    const fadeTimer = window.setTimeout(() => {
+      document.documentElement.classList.add("gvr-skip-intro");
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+      setMounted(false);
+    }, FADE_OUT_MS);
 
     return () => {
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("touchend", onTouchEnd);
-      window.removeEventListener("keydown", onKeyDown);
+      window.clearTimeout(fadeTimer);
     };
-  }, [isHidden, enterHome]);
+  }, [animationCompleted, applicationReady]);
 
-  if (isHidden) return null;
+  if (!mounted) return null;
 
-  const isComplete = introState === "INTRO_COMPLETE";
-  const isEntering = introState === "ENTERING_HOME";
+  const waitingForLoad = animationCompleted && !applicationReady;
 
   return (
     <div
       id="gvr-intro-splash"
-      role="dialog"
-      aria-label="GVR Gold and Silver Opening Showcase"
-      data-intro-state={introState}
+      role="status"
+      aria-live="polite"
+      aria-label="Loading GVR Gold and Silver"
       style={{
-        background: "radial-gradient(circle at 50% 42%, #4a1522, #17050a 75%)",
-        fontFamily: "Georgia, serif",
+        position: "fixed",
+        inset: 0,
+        zIndex: 9999,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+        backgroundColor: "#FFF8EF",
       }}
-      className={`fixed inset-0 z-[9999] w-screen h-dvh overflow-hidden text-[#f3d68a] transition-all duration-[750ms] ease-out ${
-        isEntering
-          ? "opacity-0 scale-[1.03] pointer-events-none"
-          : "opacity-100 scale-100"
-      }`}
+      className={`gvr-loader${fadingOut ? " gvr-loader-out" : ""}`}
     >
-      {/* Interactive Jewellery Canvas (exact choreography & pieces from jewellery_loader.html) */}
-      <canvas
-        ref={canvasRef}
-        aria-label="Jewellery loading animation. Tap a piece to spin it."
-        className="block h-full w-full touch-none cursor-pointer"
-      />
+      {/* Stage 1: Official GVR Logo inside drawn golden circular outline + apex sparkle */}
+      <div
+        className="gvr-loader-logo-wrap"
+        style={{
+          position: "relative",
+          width: "clamp(148px, 42vw, 196px)",
+          aspectRatio: "1 / 1",
+          display: "grid",
+          placeItems: "center",
+          flexShrink: 0,
+        }}
+      >
+        <svg
+          className="gvr-loader-logo-ring"
+          viewBox="0 0 100 100"
+          fill="none"
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            transform: "rotate(-90deg)",
+          }}
+        >
+          <circle
+            cx="50"
+            cy="50"
+            r="49"
+            pathLength={100}
+            fill="none"
+            stroke="#C8963A"
+            strokeWidth={0.75}
+            strokeLinecap="round"
+            strokeDasharray={100}
+          />
+        </svg>
 
-      {/* Top-Left GVR Gold & Silver Logo */}
-      <div className="pointer-events-none absolute top-5 left-5 sm:top-7 sm:left-8 z-10 flex items-center gap-3">
-        <img
-          src="/images/gvr-logo.jpg"
-          alt="GVR Gold & Silver"
-          className="h-11 w-11 sm:h-12 sm:w-12 rounded-sm border border-[#DFC084]/75 object-cover shadow-lg"
-        />
-        <div className="leading-none">
-          <p className="font-display text-base sm:text-lg font-semibold uppercase tracking-[0.2em] text-[#FAF4EB] drop-shadow">
-            GVR
-          </p>
-          <p className="mt-1 text-[9px] sm:text-[10px] uppercase tracking-[0.28em] text-[#f3d68a] drop-shadow">
-            Gold &amp; Silver
-          </p>
+        <span className="gvr-loader-apex-star" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M12 1C12.6 8 16 11.4 23 12C16 12.6 12.6 16 12 23C11.4 16 8 12.6 1 12C8 11.4 11.4 8 12 1Z"
+              fill="#D49B34"
+            />
+          </svg>
+        </span>
+
+        <div
+          className="gvr-loader-logo"
+          style={{
+            position: "relative",
+            width: "78%",
+            mixBlendMode: "multiply",
+            opacity: logoReady ? undefined : 0,
+          }}
+        >
+          <img
+            ref={logoImgRef}
+            src="/images/gvr-logo.jpg"
+            alt="GVR Gold and Silver"
+            onLoad={() => setLogoReady(true)}
+            onError={() => setLogoReady(true)}
+            style={{
+              display: "block",
+              width: "100%",
+              height: "auto",
+              objectFit: "contain",
+            }}
+          />
         </div>
       </div>
 
-      {/* Top-Right Skip Intro Button */}
-      <button
-        type="button"
-        onClick={revealImmediately}
-        className="absolute top-5 right-5 sm:top-7 sm:right-8 z-20 rounded-full border border-[#f3d68a]/55 bg-[#17050a]/60 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f3d68a] backdrop-blur-md hover:bg-[#f3c75f] hover:text-[#17050a] transition cursor-pointer"
-      >
-        Skip Intro
-      </button>
-
-      {/* Bottom UI: Progress Bar while playing -> "SCROLL TO EXPLORE" cue after completion */}
-      <div
-        style={{ bottom: "calc(22px + env(safe-area-inset-bottom))" }}
-        className="pointer-events-none fixed left-0 right-0 z-10 flex flex-col items-center text-center"
-      >
-        {introState === "INTRO_PLAYING" ? (
-          <>
-            <div
-              className="mx-auto mb-2.5 h-[3px] overflow-hidden bg-[#ffffff22]"
-              style={{ width: "min(240px, 60%)" }}
-            >
-              <div
-                ref={fillRef}
-                className="h-full bg-[#f3c75f]"
-                style={{ width: "0%" }}
-              />
-            </div>
-            <div
-              role="status"
-              className="text-xs tracking-[0.24em] uppercase text-[#f3d68a]"
-            >
-              Loading
-            </div>
-          </>
-        ) : (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`flex flex-col items-center gap-2 transition-opacity duration-500 ${
-              isComplete ? "animate-gvr-fade-in-up" : "opacity-0"
-            }`}
-          >
-            <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.34em] text-[#f3d68a] drop-shadow">
-              Scroll to Explore
-            </p>
-            <span
-              aria-hidden="true"
-              className="animate-gvr-scroll-cue inline-flex h-6 w-6 items-center justify-center text-[#f3c75f]"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 5v14" />
-                <path d="m19 12-7 7-7-7" />
-              </svg>
-            </span>
-          </div>
-        )}
+      {/* Stage 2: Brand Introduction */}
+      <div className="gvr-loader-heading-row">
+        <span className="gvr-loader-line" aria-hidden="true" />
+        <p className="gvr-loader-tagline font-display">
+          Specialists in
+          <br />
+          handmade jewellery
+        </p>
+        <span className="gvr-loader-line is-right" aria-hidden="true" />
       </div>
+
+      {/* Stage 3: Custom Fine-Line Artisan Hands Crafting Illustration */}
+      <div
+        className="gvr-loader-art-wrap"
+        style={{
+          position: "relative",
+          width: "min(86vw, 360px)",
+          maxHeight: "24svh",
+          aspectRatio: "16 / 9",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <svg
+          className="gvr-loader-art-arcs"
+          viewBox="0 0 320 180"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            pathLength={100}
+            fill="none"
+            stroke="#CFA14C"
+            strokeWidth={1.1}
+            strokeLinecap="round"
+            strokeDasharray={100}
+            d="M22,126 C18,62 66,18 148,14"
+          />
+          <path
+            pathLength={100}
+            fill="none"
+            stroke="#CFA14C"
+            strokeWidth={1.1}
+            strokeLinecap="round"
+            strokeDasharray={100}
+            d="M188,168 C252,162 296,120 302,68"
+          />
+        </svg>
+
+        <div
+          className="gvr-loader-art-frame"
+          style={{
+            position: "relative",
+            width: "100%",
+            height: "100%",
+            overflow: "hidden",
+            mixBlendMode: "multiply",
+            opacity: artReady ? undefined : 0,
+          }}
+        >
+          <img
+            ref={artImgRef}
+            src="/images/preloader-atelier-hands.jpg"
+            alt="Artisan hands delicately crafting a traditional gold necklace with a ruby pendant"
+            loading="eager"
+            decoding="sync"
+            onLoad={() => setArtReady(true)}
+            onError={() => setArtReady(true)}
+            className="gvr-loader-art-img"
+            style={{
+              display: "block",
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+            }}
+          />
+          <div className="gvr-loader-art-sheen" aria-hidden="true" />
+          <span className="gvr-loader-art-glint" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 1C12.7 8 16 11.3 23 12C16 12.7 12.7 16 12 23C11.3 16 8 12.7 1 12C8 11.3 11.3 8 12 1Z"
+                fill="#FFE5A0"
+              />
+            </svg>
+          </span>
+        </div>
+      </div>
+
+      {/* Stage 4: Exact Brand Quotation */}
+      <blockquote className="gvr-loader-quote font-display">
+        &ldquo;Crafted with passion.
+        <br />
+        Created to be cherished.&rdquo;
+      </blockquote>
+
+      {/* Stage 5: Craftsmanship Process Steps */}
+      <div className="gvr-loader-steps" aria-label="Craftsmanship process">
+        {PROCESS_STEPS.map((step, idx) => {
+          const isActive = activeStep === idx;
+          const isDone = activeStep > idx;
+          return (
+            <div key={step.key} className="contents">
+              <div
+                className={`gvr-loader-step${isActive ? " is-active" : ""}${
+                  isDone ? " is-done" : ""
+                }`}
+              >
+                <div className="gvr-loader-step-circle">
+                  <StepIcon stepKey={step.key} />
+                </div>
+                <span className="gvr-loader-step-label font-sans">{step.label}</span>
+              </div>
+
+              {idx < PROCESS_STEPS.length - 1 && (
+                <div
+                  aria-hidden="true"
+                  className={`gvr-loader-connector${activeStep > idx ? " is-filled" : ""}`}
+                >
+                  <span />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Subtle Progress Dots */}
+      <div className="gvr-loader-dots" aria-hidden="true">
+        {PROCESS_STEPS.map((step, idx) => {
+          const isActive = activeStep === idx;
+          const isDone = activeStep > idx;
+          return (
+            <span
+              key={step.key}
+              className={`gvr-loader-dot${isActive ? " is-active" : ""}${
+                isDone ? " is-done" : ""
+              }${waitingForLoad && isActive ? " is-waiting" : ""}`}
+            />
+          );
+        })}
+      </div>
+
+      {/* Whisper-Soft Bottom Champagne Silk Wave */}
+      <svg
+        className="gvr-loader-wave"
+        viewBox="0 0 1440 160"
+        preserveAspectRatio="none"
+        fill="none"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          width: "100%",
+          height: "clamp(56px, 12vh, 118px)",
+          pointerEvents: "none",
+        }}
+      >
+        <defs>
+          <linearGradient id="gvrSilkWave" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#F5E7D2" stopOpacity="0.85" />
+            <stop offset="50%" stopColor="#EFE0C6" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="#F7ECD8" stopOpacity="0.88" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M0,74 C280,152 620,24 960,96 C1180,142 1340,104 1440,68 L1440,160 L0,160 Z"
+          fill="url(#gvrSilkWave)"
+        />
+        <path
+          d="M0,98 C360,34 780,156 1440,42"
+          fill="none"
+          stroke="#D3A246"
+          strokeOpacity="0.55"
+          strokeWidth="2"
+        />
+      </svg>
     </div>
   );
 }

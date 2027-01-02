@@ -17,7 +17,7 @@ export default async function PublicLayout({
       {/* Pre-paint guard: hides homepage before first paint on fresh session visits and skips splash for returning/reduced-motion visitors */}
       <script
         dangerouslySetInnerHTML={{
-          __html: `try{if(sessionStorage.getItem("gvr_intro_splash_v1")==="1"||window.matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("gvr-skip-intro")}else{document.documentElement.classList.add("gvr-intro-active")}}catch(e){}`,
+          __html: `try{if(sessionStorage.getItem("gvr_intro_splash_v6")==="1"||window.matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("gvr-skip-intro")}else{document.documentElement.classList.add("gvr-intro-active")}}catch(e){}`,
         }}
       />
 

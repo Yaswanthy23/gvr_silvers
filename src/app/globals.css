@@ -286,6 +286,497 @@ html.gvr-intro-active #gvr-app-shell {
   }
 }
 
+/* ============================================================
+   GVR Atelier Preloader (#FFF8EF) — Lightweight CSS & SVG
+   ============================================================ */
+.gvr-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #fff8ef;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right))
+    max(22px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
+  transition: opacity 550ms ease-out, visibility 550ms ease-out;
+}
+
+.gvr-loader.gvr-loader-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Subtle bottom champagne silk wave */
+.gvr-loader-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(56px, 12vh, 118px);
+  pointer-events: none;
+  opacity: 0;
+  animation: gvrLoaderFade 0.9s ease-out 0.2s forwards;
+}
+
+/* Stage 1: Logo + drawn gold circular outline */
+.gvr-loader-logo-wrap {
+  position: relative;
+  width: clamp(148px, 42vw, 196px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.gvr-loader-logo-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.gvr-loader-logo-ring circle {
+  fill: none;
+  stroke: #c8963a;
+  stroke-width: 0.75;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  stroke-linecap: round;
+  animation: gvrLoaderStroke 0.78s cubic-bezier(0.45, 0.05, 0.35, 1) 0.05s forwards;
+}
+
+.gvr-loader-apex-star {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) scale(0);
+  opacity: 0;
+  animation: gvrLoaderSparkle 0.55s ease-out 0.72s forwards;
+}
+
+.gvr-loader-logo {
+  position: relative;
+  width: 78%;
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: gvrLoaderLogoIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gvr-loader-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  clip-path: inset(3% 3% 6% 3%);
+}
+
+/* Stage 2: "Specialists in handmade jewellery" */
+.gvr-loader-heading-row {
+  margin-top: clamp(8px, 1.8vh, 14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 340px;
+  opacity: 0;
+  animation: gvrLoaderFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.78s forwards;
+}
+
+.gvr-loader-line {
+  height: 1px;
+  width: clamp(22px, 7vw, 38px);
+  flex-shrink: 0;
+  background: linear-gradient(to right, transparent, #c8963a);
+}
+
+.gvr-loader-line.is-right {
+  background: linear-gradient(to left, transparent, #c8963a);
+}
+
+.gvr-loader-tagline {
+  margin: 0;
+  text-align: center;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(18px, 5vw, 24px);
+  line-height: 1.18;
+  color: #4a1219;
+}
+
+/* Stage 3: Handmade crafting illustration + subtle arcs & sheen */
+.gvr-loader-art-wrap {
+  position: relative;
+  width: min(86vw, 340px);
+  max-height: 24svh;
+  aspect-ratio: 16 / 9;
+  margin-top: clamp(8px, 2vh, 16px);
+  display: grid;
+  place-items: center;
+  flex-shrink: 1;
+  opacity: 0;
+  animation: gvrLoaderArtIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 1.2s forwards;
+}
+
+.gvr-loader-art-arcs {
+  position: absolute;
+  inset: -6% -4%;
+  width: 108%;
+  height: 112%;
+  pointer-events: none;
+}
+
+.gvr-loader-art-arcs path {
+  fill: none;
+  stroke: #cfa14c;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: gvrLoaderStroke 0.95s ease-out 1.38s forwards;
+}
+
+.gvr-loader-art-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+}
+
+.gvr-loader-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transform-origin: 54% 48%;
+  animation: gvrLoaderHandCraft 2.6s ease-in-out 1.5s infinite;
+}
+
+.gvr-loader-art-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 34%,
+    rgba(255, 236, 184, 0.65) 49%,
+    rgba(255, 248, 224, 0.8) 51%,
+    transparent 66%
+  );
+  transform: translateX(-110%);
+  mix-blend-mode: overlay;
+  animation: gvrLoaderSheen 1.6s ease-in-out 1.65s 2;
+}
+
+.gvr-loader-art-glint {
+  position: absolute;
+  left: 55.5%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
+  animation: gvrLoaderGemPulse 1.8s ease-in-out 1.65s infinite;
+}
+
+/* Stage 4: Exact quotation */
+.gvr-loader-quote {
+  margin: clamp(10px, 2.2vh, 18px) 8px 0;
+  text-align: center;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(15px, 4.2vw, 19px);
+  line-height: 1.4;
+  color: #4a1219;
+  opacity: 0;
+  animation: gvrLoaderFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.55s forwards;
+}
+
+/* Stage 5: Craftsmanship process row */
+.gvr-loader-steps {
+  margin-top: clamp(16px, 3vh, 24px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(4px, 1.5vw, 8px);
+  opacity: 0;
+  animation: gvrLoaderFadeUp 0.55s ease-out 1.45s forwards;
+}
+
+.gvr-loader-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: clamp(68px, 20vw, 82px);
+}
+
+.gvr-loader-step-circle {
+  width: clamp(42px, 11vw, 48px);
+  height: clamp(42px, 11vw, 48px);
+  border-radius: 9999px;
+  border: 1px solid rgba(190, 142, 54, 0.45);
+  background: #fff8ef;
+  color: #a8741f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    border-color 320ms ease,
+    box-shadow 320ms ease,
+    transform 320ms ease,
+    background-color 320ms ease;
+}
+
+.gvr-loader-step.is-active .gvr-loader-step-circle {
+  border-color: #c8963a;
+  background: #fffcf7;
+  transform: scale(1.07);
+  box-shadow:
+    0 0 0 5px rgba(214, 168, 76, 0.16),
+    0 0 18px rgba(214, 168, 76, 0.28);
+}
+
+.gvr-loader-step.is-done .gvr-loader-step-circle {
+  border-color: #c8963a;
+  background: rgba(200, 150, 58, 0.08);
+}
+
+.gvr-loader-step-label {
+  font-size: clamp(11px, 3vw, 12.5px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #6b4e38;
+  transition: color 300ms ease;
+  white-space: nowrap;
+}
+
+.gvr-loader-step.is-active .gvr-loader-step-label {
+  color: #4a1219;
+  font-weight: 600;
+}
+
+.gvr-loader-connector {
+  position: relative;
+  margin-top: clamp(20px, 5.5vw, 23px);
+  width: clamp(20px, 6.5vw, 34px);
+  height: 1px;
+  background: rgba(200, 150, 58, 0.28);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.gvr-loader-connector > span {
+  position: absolute;
+  inset: 0;
+  background: #c8963a;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 360ms ease-out;
+}
+
+.gvr-loader-connector.is-filled > span {
+  transform: scaleX(1);
+}
+
+/* Progress dots */
+.gvr-loader-dots {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  animation: gvrLoaderFade 0.5s ease-out 1.5s forwards;
+}
+
+.gvr-loader-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  border: 1px solid rgba(190, 142, 54, 0.55);
+  background: transparent;
+  transition: background-color 280ms ease, transform 280ms ease, border-color 280ms ease;
+}
+
+.gvr-loader-dot.is-active {
+  background: #c8963a;
+  border-color: #c8963a;
+  transform: scale(1.18);
+}
+
+.gvr-loader-dot.is-done {
+  background: rgba(200, 150, 58, 0.42);
+  border-color: #c8963a;
+}
+
+.gvr-loader-dot.is-waiting {
+  animation: gvrLoaderWaitPulse 1.1s ease-in-out infinite;
+}
+
+/* Short-screen responsive adjustment */
+@media (max-height: 670px) {
+  .gvr-loader-logo-wrap {
+    width: 128px;
+  }
+  .gvr-loader-art-wrap {
+    width: min(74vw, 250px);
+    max-height: 20svh;
+  }
+  .gvr-loader-quote {
+    font-size: 14.5px;
+    margin-top: 8px;
+  }
+  .gvr-loader-steps {
+    margin-top: 12px;
+  }
+  .gvr-loader-dots {
+    margin-top: 10px;
+  }
+}
+
+/* Desktop polish */
+@media (min-width: 1024px) {
+  .gvr-loader-logo-wrap {
+    width: 192px;
+  }
+  .gvr-loader-art-wrap {
+    width: 390px;
+    max-height: 26svh;
+  }
+  .gvr-loader-heading-row {
+    max-width: 420px;
+  }
+}
+
+@keyframes gvrLoaderStroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gvrLoaderLogoIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gvrLoaderSparkle {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0) rotate(-35deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.18) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes gvrLoaderFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gvrLoaderFade {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gvrLoaderArtIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes gvrLoaderHandCraft {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  35% {
+    transform: translate3d(-1.5px, 1.5px, 0) rotate(-0.45deg);
+  }
+  70% {
+    transform: translate3d(1.5px, -1px, 0) rotate(0.4deg);
+  }
+}
+
+@keyframes gvrLoaderSheen {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+
+@keyframes gvrLoaderGemPulse {
+  0%, 60%, 100% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0;
+  }
+  76% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.95;
+  }
+  88% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0.3;
+  }
+}
+
+@keyframes gvrLoaderWaitPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gvr-loader *,
+  .gvr-loader *::before,
+  .gvr-loader *::after {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01s !important;
+  }
+}
+
 /* Feathers square/vertical showcase video edges subtly into the full-screen burgundy showroom bleed without dimming outer ornaments */
 .intro-video-feather {
   -webkit-mask-image: linear-gradient(
